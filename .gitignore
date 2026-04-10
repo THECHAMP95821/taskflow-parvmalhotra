@@ -1,0 +1,20 @@
+# Binaries for programs and plugins
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+.env
+
+# GoLand / IntelliJ files
+.idea/
+*.iws
+*.iml
+*.ipr
+
+
+# OS generated files
+.DS_Store
+Thumbs.db
