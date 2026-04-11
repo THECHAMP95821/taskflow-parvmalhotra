@@ -68,7 +68,6 @@ This project is fully containerized. Only Docker is required.
 
     # 1. Clone the repository
     git clone https://github.com/THECHAMP95821/taskflow-parvmalhotra
-    cd taskflow-parvmalhotra
 
     # 2. Build and start the environment
     docker compose up --build
