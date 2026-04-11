@@ -2,6 +2,7 @@
 FROM golang:1.26-alpine AS builder
 
 WORKDIR /app
+COPY .env.example .env
 
 # Install build dependencies
 RUN apk add --no-cache git
@@ -14,7 +15,6 @@ RUN go mod download
 COPY . .
 
 # Build the application
-# CGO_ENABLED=0 creates a statically linked binary (no external dependencies)
 RUN CGO_ENABLED=0 GOOS=linux go build -o main ./cmd/server/main.go
 
 # Stage 2: Runtime
