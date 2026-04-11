@@ -10,6 +10,8 @@ services:
       POSTGRES_DB: ${DB_NAME:-taskflow_db}
     ports:
       - "${DB_PORT:-5432}:5432"
+    env_file:
+      - .env.example
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-taskflow_db}"]
       interval: 5s
@@ -25,6 +27,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file:
+      - .env.example
     command:
       - -path=/migrations/
       - -database=postgres://${DB_USER:-postgres}:${DB_PASSWORD:-password123}@db:5432/${DB_NAME:-taskflow_db}?sslmode=disable
@@ -40,13 +44,6 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
-    environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: ${DB_NAME}
-      JWT_SECRET: ${JWT_SECRET} 
 
 volumes:
   postgres_data:

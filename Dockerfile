@@ -24,7 +24,7 @@ WORKDIR /root/
 
 # Copy only the compiled binary from the builder stage
 COPY --from=builder /app/main .
-COPY .env.example .env
+COPY --from=builder /app/.env .
 
 # Expose the application port
 EXPOSE 8080
