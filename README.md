@@ -76,6 +76,13 @@ This project is fully containerized. Only Docker is required.
 📍 API will be available at:  
 http://localhost:8080
 
+## 📬 Postman Collection
+
+You can test all APIs using the Postman collection:
+
+👉 https://github.com/THECHAMP95821/taskflow-parvmalhotra/blob/master/taskflow-parvmalhotra.postman_collection.json
+
+
 ---
 
 ## 🔄 Running Migrations
@@ -98,24 +105,54 @@ Pre-seeded user for quick testing:
 
 ## 📚 API Reference
 
-### 🔐 User Management
+---
 
-| Endpoint          | Method | Description               | Complexity      |
-|------------------|--------|---------------------------|-----------------|
-| /auth/register   | POST   | Create a new account      | O(2^K) (Bcrypt) |
-| /auth/login      | POST   | Authenticate and get JWT  | O(2^K) (Bcrypt) |
+## 🔐 Authentication
+
+| Method | Endpoint         | Description                     |
+|--------|-----------------|---------------------------------|
+| POST   | /auth/register  | Register a new user            |
+| POST   | /auth/login     | Authenticate user and get JWT  |
 
 ---
 
-### 📂 Project & Task APIs
+## ❤️ Health Check
 
-| Endpoint                      | Method | Description              | Complexity         |
-|------------------------------|--------|--------------------------|--------------------|
-| /api/projects                | GET    | List all user projects   | O(log N)           |
-| /api/projects/:id/stats      | GET    | Task status distribution | O(N) (Single Scan) |
-| /api/projects/:id/tasks      | GET    | Paginated task list      | O(1)               |
-| /api/tasks/:id               | PATCH  | Update status/priority   | O(log N)           |
+| Method | Endpoint  | Description            |
+|--------|----------|------------------------|
+| GET    | /health  | Service health status  |
 
+---
+
+## 📂 Projects
+
+| Method | Endpoint                 | Description                          |
+|--------|-------------------------|--------------------------------------|
+| POST   | /api/projects           | Create a new project                 |
+| GET    | /api/projects           | List all user projects               |
+| GET    | /api/projects/:id/stats | Get project task statistics          |
+| PATCH  | /api/projects/:id       | Update project details               |
+| DELETE | /api/projects/:id       | Delete a project                     |
+
+---
+
+## ✅ Tasks (Project Scoped)
+
+| Method | Endpoint                        | Description              |
+|--------|--------------------------------|--------------------------|
+| POST   | /api/projects/:id/tasks        | Create a task            |
+| GET    | /api/projects/:id/tasks        | List tasks in a project  |
+
+---
+
+## 🔧 Tasks (Direct Actions)
+
+| Method | Endpoint        | Description         |
+|--------|----------------|---------------------|
+| PATCH  | /api/tasks/:id | Update a task       |
+| DELETE | /api/tasks/:id | Delete a task       |
+
+---
 ⚠️ **Note:**  
 All `/api/*` routes require:
 
