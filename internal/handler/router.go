@@ -6,21 +6,17 @@ import (
 	"github.com/parvmalhotra/taskflow-parvmalhotra/internal/middleware"
 )
 
-// RegisterRoutes organizes all the endpoints for the application
 func RegisterRoutes(r *gin.Engine, cfg *config.Config, userH *UserHandler, projectH *ProjectHandler, taskH *TaskHandler) {
-	// Public Health Check
 	r.GET("/health", func(c *gin.Context) {
 		c.Status(200)
 	})
 
-	// Auth Group (Public)
 	auth := r.Group("/auth")
 	{
 		auth.POST("/register", userH.Register)
 		auth.POST("/login", userH.Login)
 	}
 
-	// API Group (Protected)
 	api := r.Group("/api")
 	api.Use(middleware.AuthMiddleware(cfg))
 	{
@@ -29,10 +25,10 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config, userH *UserHandler, proje
 		{
 			p.POST("", projectH.Create)
 			p.GET("", projectH.List)
-			p.PUT("/:id", projectH.Update)
+			p.GET("/:id/stats", projectH.GetStats)
+			p.PATCH("/:id", projectH.Update)
 			p.DELETE("/:id", projectH.Delete)
 
-			// Tasks (Nested under a project)
 			p.POST("/:id/tasks", taskH.Create)
 			p.GET("/:id/tasks", taskH.List)
 		}
@@ -40,7 +36,7 @@ func RegisterRoutes(r *gin.Engine, cfg *config.Config, userH *UserHandler, proje
 		// Direct Task actions
 		t := api.Group("/tasks")
 		{
-			t.PATCH("/:id/status", taskH.UpdateStatus)
+			t.PATCH("/:id", taskH.Update)
 			t.DELETE("/:id", taskH.Delete)
 		}
 	}

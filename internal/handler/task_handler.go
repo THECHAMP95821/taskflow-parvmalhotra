@@ -1,7 +1,9 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
+	"strconv"
 
 	"github.com/gin-gonic/gin"
 	"github.com/parvmalhotra/taskflow-parvmalhotra/internal/domain"
@@ -16,27 +18,24 @@ func NewTaskHandler(s *service.TaskService) *TaskHandler {
 	return &TaskHandler{service: s}
 }
 
-type CreateTaskRequest struct {
-	Title       string  `json:"title" binding:"required"`
-	Description *string `json:"description"`
-	AssigneeID  string  `json:"assignee_id"`
-}
-
-type UpdateStatusRequest struct {
-	Status string `json:"status" binding:"required"`
-}
-
 func (h *TaskHandler) Create(c *gin.Context) {
 	userID := c.MustGet("user_id").(string)
 	projectID := c.Param("id")
 
-	var req CreateTaskRequest
+	var req domain.CreateTaskRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
 	}
 
-	task, err := h.service.CreateTask(c.Request.Context(), req.Title, req.Description, projectID, req.AssigneeID, userID)
+	var priority domain.TaskPriority
+	if req.Priority != nil {
+		priority = domain.TaskPriority(*req.Priority)
+	} else {
+		priority = domain.PriorityLow
+	}
+
+	task, err := h.service.CreateTask(c.Request.Context(), req.Title, req.Description, projectID, req.AssigneeID, userID, req.DueDate, priority)
 	if err != nil {
 		if err == domain.ErrUnauthorized {
 			c.JSON(http.StatusForbidden, gin.H{"error": "only project owners can create tasks"})
@@ -52,40 +51,56 @@ func (h *TaskHandler) Create(c *gin.Context) {
 func (h *TaskHandler) List(c *gin.Context) {
 	projectID := c.Param("id")
 
-	// Extraction of Query Parameters for filtering
+	pageStr := c.DefaultQuery("page", "1")
+	limitStr := c.DefaultQuery("limit", "10")
+
+	page, err := strconv.Atoi(pageStr)
+	if err != nil || page < 1 {
+		page = 1
+	}
+
+	limit, err := strconv.Atoi(limitStr)
+	if err != nil || limit < 1 {
+		limit = 10
+	}
+
 	status := c.Query("status")
 	assignee := c.Query("assignee")
 
-	tasks, err := h.service.GetProjectTasks(c.Request.Context(), projectID, status, assignee)
+	tasks, err := h.service.GetProjectTasks(c.Request.Context(), projectID, status, assignee, page, limit)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to fetch tasks"})
 		return
 	}
 
-	c.JSON(http.StatusOK, tasks)
+	c.JSON(http.StatusOK, gin.H{
+		"data":  tasks,
+		"page":  page,
+		"limit": limit,
+	})
 }
 
-func (h *TaskHandler) UpdateStatus(c *gin.Context) {
+func (h *TaskHandler) Update(c *gin.Context) {
 	userID := c.MustGet("user_id").(string)
 	taskID := c.Param("id")
 
-	var req UpdateStatusRequest
+	var req domain.UpdateTaskRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "status is required"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request body"})
 		return
 	}
 
-	err := h.service.UpdateTaskStatus(c.Request.Context(), taskID, req.Status, userID)
+	task, err := h.service.UpdateTask(c.Request.Context(), taskID, req, userID)
 	if err != nil {
-		if err == domain.ErrUnauthorized {
-			c.JSON(http.StatusForbidden, gin.H{"error": "unauthorized to update this task"})
+		if errors.Is(err, domain.ErrUnauthorized) {
+			c.JSON(http.StatusForbidden, gin.H{"error": "unauthorized"})
 			return
 		}
-		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "status updated successfully"})
+	c.JSON(http.StatusOK, task)
 }
 
 func (h *TaskHandler) Delete(c *gin.Context) {

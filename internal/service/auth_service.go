@@ -23,9 +23,7 @@ func NewAuthService(repo domain.UserRepository, cfg *config.Config) *AuthService
 	}
 }
 
-// Register hashes the password and saves the user
 func (s *AuthService) Register(ctx context.Context, name, email, password string) (*domain.User, error) {
-	// 1. Hash the password
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), s.cfg.BcryptCost)
 	if err != nil {
 		return nil, err
@@ -37,7 +35,6 @@ func (s *AuthService) Register(ctx context.Context, name, email, password string
 		Password: string(hashedPassword),
 	}
 
-	// 2. Save to DB via Repository
 	if err := s.repo.Create(ctx, user); err != nil {
 		return nil, err
 	}
@@ -45,21 +42,17 @@ func (s *AuthService) Register(ctx context.Context, name, email, password string
 	return user, nil
 }
 
-// Login verifies credentials and returns a JWT token
 func (s *AuthService) Login(ctx context.Context, email, password string) (string, error) {
-	// 1. Find user by email
 	user, err := s.repo.GetByEmail(ctx, email)
 	if err != nil {
 		return "", errors.New("invalid credentials")
 	}
 
-	// 2. Compare Bcrypt hashes
 	err = bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password))
 	if err != nil {
 		return "", errors.New("invalid credentials")
 	}
 
-	// 3. Generate JWT
 	token, err := s.generateJWT(user)
 	if err != nil {
 		return "", err
@@ -72,7 +65,7 @@ func (s *AuthService) generateJWT(user *domain.User) (string, error) {
 	claims := jwt.MapClaims{
 		"user_id": user.ID.String(),
 		"email":   user.Email,
-		"exp":     time.Now().Add(time.Duration(s.cfg.JWTExpiry) * time.Hour).Unix(),
+		"exp":     time.Now().Add(time.Duration(s.cfg.JWTExpiry) * 24 * time.Hour).Unix(),
 		"iat":     time.Now().Unix(),
 	}
 

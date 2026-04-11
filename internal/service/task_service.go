@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/parvmalhotra/taskflow-parvmalhotra/internal/domain"
@@ -19,9 +21,7 @@ func NewTaskService(tr domain.TaskRepository, pr domain.ProjectRepository) *Task
 	}
 }
 
-// CreateTask now accepts desc as *string to match the domain.Task struct
-func (s *TaskService) CreateTask(ctx context.Context, title string, desc *string, projectID, assigneeID, userID string) (*domain.Task, error) {
-	// 1. Security Check: Only the project owner can add tasks
+func (s *TaskService) CreateTask(ctx context.Context, title string, desc *string, projectID, assigneeID, userID string, dueDate *time.Time, priority domain.TaskPriority) (*domain.Task, error) {
 	project, err := s.projectRepo.GetByID(ctx, projectID)
 	if err != nil {
 		return nil, domain.ErrProjectNotFound
@@ -31,10 +31,14 @@ func (s *TaskService) CreateTask(ctx context.Context, title string, desc *string
 		return nil, domain.ErrUnauthorized
 	}
 
-	// 2. Prepare Task Object
 	pUUID, err := uuid.Parse(projectID)
 	if err != nil {
 		return nil, err
+	}
+
+	cUUID, err := uuid.Parse(userID)
+	if err != nil {
+		return nil, errors.New("invalid user id")
 	}
 
 	var aUUID *uuid.UUID
@@ -47,13 +51,14 @@ func (s *TaskService) CreateTask(ctx context.Context, title string, desc *string
 
 	task := &domain.Task{
 		Title:       title,
-		Description: desc,              // Matches *string type
-		Status:      domain.StatusTodo, // Default
+		Description: desc,
+		Status:      domain.StatusTodo,
 		ProjectID:   pUUID,
 		AssigneeID:  aUUID,
+		CreatorID:   cUUID,
+		Priority:    priority,
 	}
 
-	// 3. Save to Repository
 	if err := s.taskRepo.Create(ctx, task); err != nil {
 		return nil, err
 	}
@@ -61,51 +66,44 @@ func (s *TaskService) CreateTask(ctx context.Context, title string, desc *string
 	return task, nil
 }
 
-func (s *TaskService) GetProjectTasks(ctx context.Context, projectID, status, assignee string) ([]domain.Task, error) {
-	// We pass the filters directly to the repo
-	return s.taskRepo.ListByProject(ctx, projectID, status, assignee)
+func (s *TaskService) GetProjectTasks(ctx context.Context, projectID, status, assignee string, page, limit int) ([]domain.Task, error) {
+	return s.taskRepo.ListByProject(ctx, projectID, status, assignee, page, limit)
 }
 
-func (s *TaskService) UpdateTaskStatus(ctx context.Context, taskID, status, userID string) error {
-	// 1. Fetch Task to find associated project
+func (s *TaskService) UpdateTask(ctx context.Context, taskID string, req domain.UpdateTaskRequest, userID string) (*domain.Task, error) {
 	task, err := s.taskRepo.GetByID(ctx, taskID)
 	if err != nil {
-		return domain.ErrTaskNotFound
+		return nil, domain.ErrTaskNotFound
 	}
 
-	// 2. Fetch Project to check ownership
 	project, err := s.projectRepo.GetByID(ctx, task.ProjectID.String())
 	if err != nil {
-		return domain.ErrProjectNotFound
+		return nil, domain.ErrProjectNotFound
 	}
 
-	// 3. Logic: Only owner or assignee can change status
 	isOwner := project.OwnerID.String() == userID
 	isAssignee := task.AssigneeID != nil && task.AssigneeID.String() == userID
 
 	if !isOwner && !isAssignee {
-		return domain.ErrUnauthorized
+		return nil, domain.ErrUnauthorized
 	}
 
-	return s.taskRepo.UpdateStatus(ctx, taskID, domain.TaskStatus(status))
+	return s.taskRepo.Update(ctx, taskID, req)
 }
 
 func (s *TaskService) DeleteTask(ctx context.Context, taskID, userID string) error {
-	// 1. Fetch Task
 	task, err := s.taskRepo.GetByID(ctx, taskID)
 	if err != nil {
 		return domain.ErrTaskNotFound
 	}
 
-	// 2. Fetch Project
 	project, err := s.projectRepo.GetByID(ctx, task.ProjectID.String())
 	if err != nil {
 		return domain.ErrProjectNotFound
 	}
 
-	// 3. Authorization: Only owner can delete tasks from their project
-	if project.OwnerID.String() != userID {
-		return nil // Or return domain.ErrUnauthorized
+	if project.OwnerID.String() != userID && task.CreatorID.String() != userID {
+		return domain.ErrUnauthorized
 	}
 
 	return s.taskRepo.Delete(ctx, taskID)

@@ -26,9 +26,31 @@ type Task struct {
 	Status      TaskStatus   `json:"status"`
 	Priority    TaskPriority `json:"priority"`
 	ProjectID   uuid.UUID    `json:"project_id"`
-	AssigneeID  *uuid.UUID   `json:"assignee_id"` // Pointer because a task might be unassigned
+	AssigneeID  *uuid.UUID   `json:"assignee_id"`
 	CreatorID   uuid.UUID    `json:"creator_id"`
-	DueDate     *time.Time   `json:"due_date"` // Pointer for optional date
+	DueDate     *time.Time   `json:"due_date"`
 	CreatedAt   time.Time    `json:"created_at"`
 	UpdatedAt   time.Time    `json:"updated_at"`
+}
+
+type CreateTaskRequest struct {
+	Title       string     `json:"title" binding:"required"`
+	Description *string    `json:"description"`
+	AssigneeID  string     `json:"assignee_id"`
+	DueDate     *time.Time `json:"due_date"`
+	Priority    *string    `json:"priority"`
+}
+
+type UpdateTaskRequest struct {
+	Title       *string    `json:"title"`
+	Description *string    `json:"description"`
+	Status      *string    `json:"status"`
+	Priority    *string    `json:"priority"`
+	DueDate     *time.Time `json:"due_date"`
+	AssigneeID  *string    `json:"assignee_id"`
+}
+
+type ProjectStats struct {
+	StatusCounts   map[string]int `json:"status_counts"`
+	AssigneeCounts map[string]int `json:"assignee_counts"`
 }

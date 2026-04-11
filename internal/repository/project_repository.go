@@ -20,16 +20,17 @@ func (r *PostgresProjectRepository) Create(ctx context.Context, p *domain.Projec
 	return r.db.QueryRow(ctx, query, p.Name, p.Description, p.OwnerID).Scan(&p.ID, &p.CreatedAt)
 }
 
-func (r *PostgresProjectRepository) ListByUser(ctx context.Context, userID string) ([]domain.Project, error) {
-	// Senior SQL: Find projects owned by user OR where user is assigned a task
+func (r *PostgresProjectRepository) ListByUser(ctx context.Context, userID string, page, limit int) ([]domain.Project, error) {
+	offset := (page - 1) * limit
 	query := `
-		SELECT DISTINCT p.id, p.name, p.description, p.owner_id, p.created_at
-		FROM projects p
-		LEFT JOIN tasks t ON p.id = t.project_id
-		WHERE p.owner_id = $1 OR t.assignee_id = $1
-		ORDER BY p.created_at DESC`
+       SELECT DISTINCT p.id, p.name, p.description, p.owner_id, p.created_at
+       FROM projects p
+       LEFT JOIN tasks t ON p.id = t.project_id
+       WHERE p.owner_id = $1 OR t.assignee_id = $1
+       ORDER BY p.created_at DESC
+       LIMIT $2 OFFSET $3`
 
-	rows, err := r.db.Query(ctx, query, userID)
+	rows, err := r.db.Query(ctx, query, userID, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -72,10 +73,61 @@ func (r *PostgresProjectRepository) Update(ctx context.Context, p *domain.Projec
 		return err
 	}
 
-	// Check if the project actually existed to be updated
 	if result.RowsAffected() == 0 {
-		return domain.ErrProjectNotFound // We should define this in domain/errors.go
+		return domain.ErrProjectNotFound
 	}
 
 	return nil
+}
+
+func (r *PostgresProjectRepository) GetProjectStats(ctx context.Context, projectID string) (*domain.ProjectStats, error) {
+	stats := &domain.ProjectStats{
+		StatusCounts:   make(map[string]int),
+		AssigneeCounts: make(map[string]int),
+	}
+
+	statusQuery := `
+		SELECT status, COUNT(*) 
+		FROM tasks 
+		WHERE project_id = $1::uuid 
+		GROUP BY status`
+
+	rows, err := r.db.Query(ctx, statusQuery, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var status string
+		var count int
+		if err := rows.Scan(&status, &count); err != nil {
+			return nil, err
+		}
+		stats.StatusCounts[status] = count
+	}
+
+	assigneeQuery := `
+		SELECT COALESCE(u.name, 'Unassigned'), COUNT(t.id) 
+		FROM tasks t 
+		LEFT JOIN users u ON t.assignee_id = u.id 
+		WHERE t.project_id = $1::uuid 
+		GROUP BY u.name`
+
+	rows, err = r.db.Query(ctx, assigneeQuery, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var name string
+		var count int
+		if err := rows.Scan(&name, &count); err != nil {
+			return nil, err
+		}
+		stats.AssigneeCounts[name] = count
+	}
+
+	return stats, nil
 }

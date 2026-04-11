@@ -15,14 +15,12 @@ func NewUserHandler(as *service.AuthService) *UserHandler {
 	return &UserHandler{authService: as}
 }
 
-// RegisterRequest defines the input for the register endpoint
 type RegisterRequest struct {
 	Name     string `json:"name" binding:"required"`
 	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password" binding:"required,min=6"`
 }
 
-// LoginRequest defines the input for the login endpoint
 type LoginRequest struct {
 	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password" binding:"required"`
@@ -30,7 +28,6 @@ type LoginRequest struct {
 
 func (h *UserHandler) Register(c *gin.Context) {
 	var req RegisterRequest
-	// ShouldBindJSON handles the "binding" tags we discussed
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":  "validation failed",
@@ -57,7 +54,6 @@ func (h *UserHandler) Login(c *gin.Context) {
 
 	token, err := h.authService.Login(c.Request.Context(), req.Email, req.Password)
 	if err != nil {
-		// Use 401 for bad credentials as per doc
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 		return
 	}

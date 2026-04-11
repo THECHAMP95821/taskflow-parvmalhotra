@@ -2,7 +2,7 @@ package main
 
 import (
 	"context"
-	"fmt"
+	"log"
 	"log/slog"
 	"net/http"
 	"os"
@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/joho/godotenv"
 	"github.com/parvmalhotra/taskflow-parvmalhotra/internal/config"
 	"github.com/parvmalhotra/taskflow-parvmalhotra/internal/handler"
 	"github.com/parvmalhotra/taskflow-parvmalhotra/internal/repository"
@@ -18,6 +19,12 @@ import (
 )
 
 func main() {
+
+	err := godotenv.Load()
+	if err != nil {
+		log.Fatal("Error loading .env file")
+	}
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
@@ -32,19 +39,16 @@ func main() {
 
 	userRepo := repository.NewUserRepository(dbPool)
 	projectRepo := repository.NewProjectRepository(dbPool)
-	taskRepo := repository.NewTaskRepository(dbPool) // Added TaskRepo
+	taskRepo := repository.NewTaskRepository(dbPool)
 
 	authSvc := service.NewAuthService(userRepo, cfg)
 	projectSvc := service.NewProjectService(projectRepo)
-	taskSvc := service.NewTaskService(taskRepo, projectRepo) // Added TaskSvc (depends on both repos)
+	taskSvc := service.NewTaskService(taskRepo, projectRepo)
 
 	userH := handler.NewUserHandler(authSvc)
 	projectH := handler.NewProjectHandler(projectSvc)
-	taskH := handler.NewTaskHandler(taskSvc) // Added TaskHandler
+	taskH := handler.NewTaskHandler(taskSvc)
 
-	if cfg.Environment == "production" {
-		gin.SetMode(gin.ReleaseMode)
-	}
 	r := gin.Default()
 
 	handler.RegisterRoutes(r, cfg, userH, projectH, taskH)
@@ -61,7 +65,7 @@ func main() {
 		}
 	}()
 
-	fmt.Printf("🚀 TaskFlow server is live on port %s\n", cfg.Port)
+	slog.Info("🚀 TaskFlow server is live on port %s\n", cfg.Port)
 
 	// Shutdown handling
 	quit := make(chan os.Signal, 1)
